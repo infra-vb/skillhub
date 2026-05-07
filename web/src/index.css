@@ -4,50 +4,50 @@
 
 @layer base {
   :root {
-    /* SkillHub — 浅色主题 (indigo-violet brand) */
-    --background: 210 20% 98%;
-    --foreground: 220 26% 14%;
+    /* VitalSkillhub — warm public/admin palette */
+    --background: 40 20% 96%;
+    --foreground: 60 14% 29%;
     --card: 0 0% 100%;
-    --card-foreground: 220 26% 14%;
+    --card-foreground: 60 14% 29%;
     --popover: 0 0% 100%;
-    --popover-foreground: 220 26% 14%;
-    /* Indigo primary (#6A6DFF) */
-    --primary: 239 100% 71%;
+    --popover-foreground: 60 14% 29%;
+    /* rgb(94,167,129) */
+    --primary: 147 30% 51%;
     --primary-foreground: 0 0% 100%;
     /* Surface tones */
-    --secondary: 210 30% 96%;
-    --secondary-foreground: 220 26% 14%;
-    --muted: 210 25% 95%;
-    --muted-foreground: 215 14% 46%;
-    /* Violet accent (#B85EFF) */
-    --accent: 271 100% 68%;
-    --accent-foreground: 0 0% 100%;
+    --secondary: 40 20% 96%;
+    --secondary-foreground: 60 14% 29%;
+    --muted: 40 18% 92%;
+    --muted-foreground: 60 10% 43%;
+    /* rgb(83,83,63) */
+    --accent: 60 14% 29%;
+    --accent-foreground: 40 20% 96%;
     --destructive: 0 72% 55%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 239 100% 71%;
+    --border: 42 18% 86%;
+    --input: 42 18% 86%;
+    --ring: 147 30% 51%;
     --radius: 0.75rem;
 
     /* Extended palette */
-    --surface-glass: 210 30% 97%;
-    --glow-primary: 239 100% 71%;
-    --glow-accent: 271 100% 68%;
+    --surface-glass: 40 20% 96%;
+    --glow-primary: 147 30% 51%;
+    --glow-accent: 60 14% 29%;
     --success: 160 60% 45%;
     --warning: 38 92% 58%;
 
     /* Brand */
-    --brand-start: #6A6DFF;
-    --brand-end: #B85EFF;
-    --brand-gradient: linear-gradient(135deg, #6A6DFF 0%, #B85EFF 100%);
+    --brand-start: rgb(94,167,129);
+    --brand-end: rgb(83,83,63);
+    --brand-gradient: linear-gradient(135deg, rgb(94,167,129) 0%, rgb(83,83,63) 100%);
 
     /* Text semantic */
-    --text-secondary: 215 19% 35%;
-    --text-muted: 215 14% 46%;
-    --text-placeholder: 213 12% 63%;
+    --text-secondary: 60 10% 37%;
+    --text-muted: 60 10% 43%;
+    --text-placeholder: 60 8% 55%;
 
     /* Border semantic */
-    --border-card: 220 26% 94%;
+    --border-card: 42 18% 86%;
   }
 
   .dark {
@@ -254,7 +254,7 @@
 }
 
 .dark .text-gradient-hero {
-  background: linear-gradient(135deg, #8183FF, #C77EFF);
+  background: var(--brand-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;

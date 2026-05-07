@@ -314,35 +314,34 @@ SkillHub 采用清晰的分层架构：
 
 ## 与智能体平台集成
 
-SkillHub 设计为与各种智能体平台和框架无缝集成。
+VitalSkillhub 设计为与各种智能体平台和框架无缝集成。对 agent 文档应直接给最终公开基址 URL，不要把 `3000`、`8080` 或容器端口写成默认入口。
 
 ### [OpenClaw](https://github.com/openclaw/openclaw)
 
-[OpenClaw](https://github.com/openclaw/openclaw) 是开源的智能体技能 CLI 工具。配置它使用您的 SkillHub 端点作为注册中心：
+[OpenClaw](https://github.com/openclaw/openclaw) 是开源的智能体技能 CLI 工具。推荐在每条命令中用 `--registry` 显式指定 VitalSkillhub 公开站点，不要求 agent 修改本机环境变量。
 
 ```bash
-# 配置注册中心地址
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+# 检查公开站点
+curl https://skillhub.your-company.com/.well-known/clawhub.json
 
-# 如需认证，先登录一次
-clawhub login --token YOUR_API_TOKEN
-
-# 搜索和安装技能
-npx clawhub search email
-npx clawhub install my-skill
-npx clawhub install my-namespace--my-skill
+# 搜索和安装公开技能
+npx clawhub search email --registry https://skillhub.your-company.com
+npx clawhub install my-skill --registry https://skillhub.your-company.com
+npx clawhub install my-namespace--my-skill --registry https://skillhub.your-company.com
 
 # 发布到 global 空间
-npx clawhub publish ./my-skill --slug my-skill --version 1.0.0
+npx clawhub publish ./my-skill --slug my-skill --version 1.0.0 --registry https://skillhub.your-company.com
 
 # 发布到如 my-space 这样的团队空间
-npx clawhub publish ./my-skill --slug my-space--my-skill --version 1.0.0
+npx clawhub publish ./my-skill --slug my-space--my-skill --version 1.0.0 --registry https://skillhub.your-company.com
 ```
 
 其中 `my-space--my-skill` 是兼容层使用的 canonical slug，SkillHub 会将其解析为
 namespace `my-space` 和 skill slug `my-skill`。
 
-> 💡 **提示**：上述命令不仅适用于 OpenClaw，通过指定安装目录（`--dir`），也可适用于其他的 CLI Coding Agent 或 Agent 助手。例如：`npx clawhub --dir ~/.claude/skills install my-skill`
+认证写操作和私有资源访问应显式携带用户当前提供的 token。`clawhub login --token ...` 和 `CLAWHUB_REGISTRY` 仍可用于人工长期本地开发环境，但不作为 agent 默认接入口径。
+
+> 💡 **提示**：上述命令不仅适用于 OpenClaw，通过指定安装目录（`--dir`），也可适用于其他的 CLI Coding Agent 或 Agent 助手。例如：`npx clawhub --dir ~/.claude/skills install my-skill --registry https://skillhub.your-company.com`
 
 📖 **[完整 OpenClaw 集成指南 →](./docs/openclaw-integration.md)**
 

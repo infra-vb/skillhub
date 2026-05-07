@@ -1,4 +1,4 @@
-.PHONY: help dev dev-all dev-down dev-all-down dev-all-reset dev-logs dev-status build test check clean web-deps web-install web-install-ci dev-server dev-server-restart dev-web build-backend test-backend build-frontend test-frontend test-e2e-frontend test-e2e-smoke-frontend build-web test-web typecheck-web lint-web generate-api db-reset namespace-smoke validate-release-config staging staging-down staging-logs pr parallel-init parallel-sync parallel-up parallel-down docs-dev docs-build docs-preview
+.PHONY: help dev dev-all dev-down dev-all-down dev-all-reset dev-logs dev-status build test check clean web-deps web-install web-install-ci dev-server dev-server-restart dev-web build-backend test-backend build-frontend test-frontend test-e2e-frontend test-e2e-smoke-frontend build-web test-web typecheck-web lint-web generate-api db-reset namespace-smoke validate-release-config validate-second-release-config second-ports second-ps second-logs second-config staging staging-down staging-logs pr parallel-init parallel-sync parallel-up parallel-down docs-dev docs-build docs-preview
 
 DEV_DIR := .dev
 DEV_SERVER_PID := $(DEV_DIR)/server.pid
@@ -20,9 +20,12 @@ PARALLEL_BASE_REF ?= origin/main
 PARALLEL_WORKTREE_ROOT ?=
 DEV_COMPOSE_PROJECT_NAME ?= skillhub
 STAGING_COMPOSE_PROJECT_NAME ?= skillhub-staging
+SECOND_COMPOSE_PROJECT_NAME ?= skillhub-second
+SECOND_ENV_FILE ?= .env.release.second
 DEV_COMPOSE := docker compose -p $(DEV_COMPOSE_PROJECT_NAME)
 STAGING_BASE_COMPOSE := docker compose -p $(STAGING_COMPOSE_PROJECT_NAME)
 STAGING_COMPOSE := $(STAGING_BASE_COMPOSE) -f docker-compose.yml -f docker-compose.staging.yml
+SECOND_COMPOSE := docker compose -p $(SECOND_COMPOSE_PROJECT_NAME) --env-file $(SECOND_ENV_FILE) -f compose.release.yml
 
 help: ## 显示帮助
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -268,6 +271,37 @@ db-reset: ## 重置数据库
 
 validate-release-config: ## 校验发布环境变量文件（默认 .env.release）
 	./scripts/validate-release-config.sh .env.release
+
+validate-second-release-config: ## 校验第二套发布环境变量文件（默认 .env.release.second）
+	./scripts/validate-release-config.sh $(SECOND_ENV_FILE)
+
+second-ports: validate-second-release-config ## 只读预检第二套 env 中的端口是否空闲
+	@POSTGRES_PORT=$$(awk -F= '$$1=="POSTGRES_PORT"{print $$2}' $(SECOND_ENV_FILE)); \
+	REDIS_PORT=$$(awk -F= '$$1=="REDIS_PORT"{print $$2}' $(SECOND_ENV_FILE)); \
+	API_PORT=$$(awk -F= '$$1=="API_PORT"{print $$2}' $(SECOND_ENV_FILE)); \
+	WEB_PORT=$$(awk -F= '$$1=="WEB_PORT"{print $$2}' $(SECOND_ENV_FILE)); \
+	ports="$${POSTGRES_PORT:-5433} $${REDIS_PORT:-6380} $${API_PORT:-8081} $${WEB_PORT:-81}"; \
+	for port in $$ports; do \
+		if ss -ltn | awk '{print $$4}' | grep -Eq '(^|:)'"$$port"'$$'; then \
+			echo "ERROR: port $$port is already listening"; \
+			exit 1; \
+		fi; \
+	done
+	@POSTGRES_PORT=$$(awk -F= '$$1=="POSTGRES_PORT"{print $$2}' $(SECOND_ENV_FILE)); \
+	REDIS_PORT=$$(awk -F= '$$1=="REDIS_PORT"{print $$2}' $(SECOND_ENV_FILE)); \
+	API_PORT=$$(awk -F= '$$1=="API_PORT"{print $$2}' $(SECOND_ENV_FILE)); \
+	WEB_PORT=$$(awk -F= '$$1=="WEB_PORT"{print $$2}' $(SECOND_ENV_FILE)); \
+	echo "Second stack host ports look free: $${POSTGRES_PORT:-5433} $${REDIS_PORT:-6380} $${API_PORT:-8081} $${WEB_PORT:-81}"
+
+second-config: validate-second-release-config second-ports ## 校验第二套配置并渲染 compose（不启动服务）
+	$(SECOND_COMPOSE) config
+
+second-ps: ## 查看第二套 release 栈容器状态（只读）
+	$(SECOND_COMPOSE) ps
+
+second-logs: ## 查看第二套 release 栈日志（SERVICE=server|web|postgres|redis|skill-scanner，默认 server）
+	@SERVICE=$${SERVICE:-server}; \
+	$(SECOND_COMPOSE) logs --tail=200 $$SERVICE
 
 staging: ## 构建并启动 staging 环境，运行 smoke test（混合模式：后端镜像 + 前端静态文件）
 	@echo "=== [1/5] Building backend JAR and Docker image ==="

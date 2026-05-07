@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Check, Copy, Settings, Download, Upload } from 'lucide-react'
+import { Check, Copy, Globe2, Download, KeyRound } from 'lucide-react'
 import { useMemo } from 'react'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
 
@@ -131,30 +131,29 @@ export function QuickStartSection({ variant = 'page', ns = 'landing' }: QuickSta
   const { t } = useTranslation()
   const baseUrl = useMemo(() => getAppBaseUrl(), [])
 
-  const envCode = `# Linux/macOS
-export CLAWHUB_SITE=${baseUrl}
-export CLAWHUB_REGISTRY=${baseUrl}
-
-# Windows PowerShell
-$env:CLAWHUB_SITE = '${baseUrl}'
-$env:CLAWHUB_REGISTRY = '${baseUrl}'`
-
-  const installCode = t(`${ns}.quickStart.steps.installSkills.code`, {
-    defaultValue: '# 搜索技能\nclawhub search <keyword>\n\n# 安装技能\nclawhub install <skill>',
+  const directCheckCode = t(`${ns}.quickStart.steps.connectDirectly.code`, {
+    defaultValue: 'curl {{site}}/.well-known/clawhub.json',
+    site: baseUrl,
   })
 
-  const publishCode = t(`${ns}.quickStart.steps.publishSkills.code`, {
-    defaultValue: '# 发布技能\nclawhub publish\n\n# 或使用网页界面\n# 点击"发布技能"',
+  const installCode = t(`${ns}.quickStart.steps.installSkills.code`, {
+    defaultValue: '# Search public skills\nnpx clawhub search <keyword> --registry {{site}}\n\n# Install public skills\nnpx clawhub install <skill> --registry {{site}}',
+    site: baseUrl,
+  })
+
+  const tokenCode = t(`${ns}.quickStart.steps.operateWithToken.code`, {
+    defaultValue: 'curl -H "Authorization: Bearer <TOKEN>" {{site}}/api/v1/auth/me',
+    site: baseUrl,
   })
 
   const steps: CodeBlockProps[] = [
     {
-      icon: <Settings className="w-4 h-4" strokeWidth={1.5} />,
+      icon: <Globe2 className="w-4 h-4" strokeWidth={1.5} />,
       iconBg: 'rgba(94,234,212,0.15)',
       iconColor: 'var(--code-keyword, #5EEAD4)',
-      title: t(`${ns}.quickStart.steps.configureEnv.title`),
-      description: t(`${ns}.quickStart.steps.configureEnv.description`),
-      code: envCode,
+      title: t(`${ns}.quickStart.steps.connectDirectly.title`),
+      description: t(`${ns}.quickStart.steps.connectDirectly.description`),
+      code: directCheckCode,
     },
     {
       icon: <Download className="w-4 h-4" strokeWidth={1.5} />,
@@ -165,12 +164,12 @@ $env:CLAWHUB_REGISTRY = '${baseUrl}'`
       code: installCode,
     },
     {
-      icon: <Upload className="w-4 h-4" strokeWidth={1.5} />,
+      icon: <KeyRound className="w-4 h-4" strokeWidth={1.5} />,
       iconBg: 'rgba(167,139,250,0.15)',
       iconColor: '#A78BFA',
-      title: t(`${ns}.quickStart.steps.publishSkills.title`),
-      description: t(`${ns}.quickStart.steps.publishSkills.description`),
-      code: publishCode,
+      title: t(`${ns}.quickStart.steps.operateWithToken.title`),
+      description: t(`${ns}.quickStart.steps.operateWithToken.description`),
+      code: tokenCode,
     },
   ]
 

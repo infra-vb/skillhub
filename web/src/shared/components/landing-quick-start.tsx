@@ -64,10 +64,10 @@ export function LandingQuickStartSection() {
   const [activeTab, setActiveTab] = useState<LandingQuickStartTabId>('agent')
   const baseUrl = useMemo(() => getAppBaseUrl(), [])
 
-  // Build dynamic agent command with actual registry URL
+  // Build dynamic agent command with the public site URL, not the legacy skill.md indirection.
   const agentCommand = t('landing.quickStart.agent.commandTemplate', {
     defaultValue: t('landing.quickStart.agent.command'),
-    url: `${baseUrl}/registry/skill.md`,
+    site: baseUrl,
   })
 
   const tabs: LandingQuickStartTab[] = [
@@ -81,7 +81,10 @@ export function LandingQuickStartSection() {
       id: 'human',
       label: t('landing.quickStart.tabs.human'),
       description: t('landing.quickStart.human.description'),
-      command: t('landing.quickStart.human.command'),
+      command: t('landing.quickStart.human.commandTemplate', {
+        defaultValue: t('landing.quickStart.human.command'),
+        site: baseUrl,
+      }),
     },
   ]
 

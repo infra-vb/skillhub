@@ -1,54 +1,26 @@
 ---
-name: skillhub-registry
-description: Use this when you need to search, inspect, install, or publish agent skills against a SkillHub registry. SkillHub is a skill registry with a ClawHub-compatible API layer, so prefer the `clawhub` CLI for registry operations instead of making raw HTTP calls.
+name: vitalskillhub-direct-site
+description: Use this when you need to search, inspect, install, or publish agent skills against a VitalSkillhub public site. Connect directly to the final public base URL and use explicit Bearer tokens only for authenticated write operations.
 ---
 
-# SkillHub Registry
+# VitalSkillhub Direct Site
 
-Use this skill when you need to work with a SkillHub registry: search skills, inspect metadata, install a package, or publish a new version.
+Use this skill when a user gives you a VitalSkillhub public site URL, for example `https://skillhub.example.com`.
 
-> Important: Prefer the `clawhub` CLI for registry workflows. SkillHub exposes a ClawHub-compatible API surface and a discovery endpoint at `/.well-known/clawhub.json`, so the CLI is the safest path for auth, resolution, and download behavior. Only fall back to raw HTTP when debugging the server itself.
+The expected integration model is direct-site access:
 
-## What SkillHub Is
+- Treat the provided site URL as the registry base URL.
+- Do not fetch `/registry/skill.md` as a second-stage instruction source.
+- Do not modify `CLAWHUB_SITE` or `CLAWHUB_REGISTRY` by default.
+- Use anonymous public read operations without a token.
+- Use an explicit user-provided Bearer token only for publish, token management, or private resource access.
 
-SkillHub is an enterprise-oriented skill registry. It stores versioned skill packages, supports namespace-based skill management, and keeps `SKILL.md` compatibility with OpenSkills-style packages.
+## Site Capability Check
 
-Key facts:
-
-- Internal coordinates use `@{namespace}/{skill_slug}`.
-- If using the clawhub CLI, the compatible format is `{namespace}--{skill_slug}`.
-- ClawHub-compatible clients use a `{namespace}--{skill_slug}` slug instead.
-- `latest` always means the latest published version, never draft or pending review.
-- Public skills in `@global` can be downloaded anonymously.
-- If no namespace is specified, it defaults to `@global`.
-- `{skill_slug}` can be used instead of `global--{skill_slug}`
-- Team namespace skills and non-public skills require authentication.
-
-## Configure The CLI
-
-Point `clawhub` at the SkillHub base URL:
+Check the public discovery endpoint first:
 
 ```bash
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
-```
-
-Alternatively, use the `--registry` parameter every time, for example:
-
-```bash
-npx clawhub install my-skill --registry https://skillhub.your-company.com
-```
-
-
-If you need authenticated access, provide an API token:
-
-```bash
-clawhub login --token sk_your_api_token_here
-```
-
-Optional local check:
-
-```bash
-curl https://skillhub.your-company.com/.well-known/clawhub.json
+curl https://skillhub.example.com/.well-known/clawhub.json
 ```
 
 Expected response:
@@ -57,11 +29,28 @@ Expected response:
 {"apiBase":"/api/v1"}
 ```
 
-## Coordinate Rules - IMPORTANT
+## Public Read Workflows
 
-SkillHub has two naming forms:
+Use the `clawhub` CLI with an explicit registry every time:
 
-| SkillHub coordinate | Canonical slug for `clawhub` |
+```bash
+npx clawhub search email --registry https://skillhub.example.com
+npx clawhub info my-skill --registry https://skillhub.example.com
+npx clawhub install my-skill --registry https://skillhub.example.com
+npx clawhub install team-name--my-skill --registry https://skillhub.example.com
+```
+
+Use an empty query when the user wants a broad listing:
+
+```bash
+npx clawhub search "" --registry https://skillhub.example.com
+```
+
+## Coordinate Rules
+
+VitalSkillhub has two naming forms:
+
+| VitalSkillhub coordinate | Canonical slug for `clawhub` |
 |---|---|
 | `@global/my-skill` | `my-skill` |
 | `@team-name/my-skill` | `team-name--my-skill` |
@@ -71,75 +60,42 @@ Rules:
 - `--` is the namespace separator in the compatibility layer.
 - If there is no `--`, the skill is treated as `@global/...`.
 - `latest` resolves to the latest published version only.
+- Public skills in `@global` can be searched, inspected, and downloaded anonymously.
+- Team namespace skills and non-public skills may require authentication.
 
-Examples:
+## Authenticated Operations
 
-```bash
-npx clawhub install my-skill
-npx clawhub install my-skill@1.2.0
-npx clawhub install team-name--my-skill
-```
+Only use a token when the user explicitly provides it for the current task.
 
-## Common Workflows
-
-### Search
+Check the token:
 
 ```bash
-npx clawhub search email
+curl https://skillhub.example.com/api/v1/auth/me \
+  -H "Authorization: Bearer <TOKEN>"
 ```
 
-Use an empty query when you want a broad listing:
+Publish a package:
 
 ```bash
-npx clawhub search ""
+curl -X POST https://skillhub.example.com/api/v1/publish \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "X-Request-Id: <uuid-v4>" \
+  -F "file=@./my-skill.zip" \
+  -F "namespace=<namespace-slug>"
 ```
 
-### Inspect A Skill
+Token management and namespace-private reads also require the explicit Bearer token.
 
-```bash
-npx clawhub info my-skill
-npx clawhub info team-name--my-skill
-```
+## Boundaries
 
-### Install
+Do not use these as the default agent workflow:
 
-```bash
-npx clawhub install my-skill
-npx clawhub install my-skill@1.2.0
-npx clawhub install team-name--my-skill
-```
+- Reading `https://skillhub.example.com/registry/skill.md`.
+- Exporting `CLAWHUB_SITE` or `CLAWHUB_REGISTRY`.
+- Running `clawhub login --token ...` unless the user explicitly requests persistent local CLI auth.
+- Treating `localhost:3000`, `localhost:8080`, or a raw container port as the public agent entrypoint.
+- Calling admin, governance, deletion, archive, restore, freeze, or member-management APIs unless the user explicitly asks and provides an appropriate token.
 
-### Publish
+## Package Contract
 
-Prepare a skill package directory, then publish it:
-
-```bash
-npx clawhub publish ./my-skill
-```
-
-Publishing requires authentication and sufficient permissions in the target namespace.
-
-## Authentication And Visibility
-
-Download and search permissions depend on namespace and visibility:
-
-- `@global` + `PUBLIC`: anonymous search, inspect, and download are allowed.
-- Team namespace + `PUBLIC`: authentication required for download.
-- `NAMESPACE_ONLY`: authenticated namespace members only.
-- `PRIVATE`: owner or explicitly authorized users only.
-- Publish, star, and other write operations always require authentication.
-
-If a request fails with `403`, check:
-
-- whether the skill belongs to a team namespace,
-- whether the skill is `NAMESPACE_ONLY` or `PRIVATE`,
-- whether your token is valid,
-- whether you have namespace publish permissions.
-
-## Skill Package Contract
-
-SkillHub expects OpenSkills-style packages with `SKILL.md` as the entry point.
-
-## Publishing Guidance
-
-Just need to follow the OpenSkills-style standards.
+VitalSkillhub expects OpenSkills-style packages with `SKILL.md` as the package entry point.

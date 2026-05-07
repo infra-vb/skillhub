@@ -6,41 +6,76 @@ description: ClawHub CLI 协议兼容层
 
 # CLI 兼容层
 
-SkillHub 提供 ClawHub CLI 协议兼容层，现有工具可无缝迁移。
+VitalSkillhub 提供 ClawHub CLI 协议兼容层。推荐接入口径是：使用最终公开站点基址，并在单次命令中显式指定 registry。
 
-## 配置 ClawHub CLI
-
-要让 ClawHub CLI 连接到你的 SkillHub 实例，需要配置以下环境变量：
-
-### 环境变量配置
-
-**Linux/macOS (bash/zsh):**
-```bash
-# ~/.bashrc 或 ~/.zshrc
-export CLAWHUB_SITE=https://skill.xfyun.cn
-export CLAWHUB_REGISTRY=https://skill.xfyun.cn
+```text
+https://skillhub.example.com
 ```
 
-**Windows (PowerShell):**
+不要把 `3000`、`8080`、`80` 写成 agent 固定接入前提。真实部署可能经过 `80`、`443`、`8443`、Ingress、反向代理或 Docker 端口映射。
+
+## 推荐：单次命令显式指定站点
+
+先检查站点发现端点：
+
+```bash
+curl https://skillhub.example.com/.well-known/clawhub.json
+```
+
+公开搜索和安装：
+
+```bash
+npx clawhub search <keyword> --registry https://skillhub.example.com
+npx clawhub install <skill> --registry https://skillhub.example.com
+npx clawhub install <namespace>--<skill> --registry https://skillhub.example.com
+```
+
+前端一键复制也应优先展示这种站点地址形式的安装命令，而不是要求用户先写入环境变量。
+
+## 认证操作
+
+发布、token 管理和私有资源访问需要显式 Bearer token。
+
+```bash
+curl https://skillhub.example.com/api/v1/auth/me \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+发布示例：
+
+```bash
+curl -X POST https://skillhub.example.com/api/v1/publish \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "X-Request-Id: <uuid-v4>" \
+  -F "file=@./my-skill.zip" \
+  -F "namespace=<namespace-slug>"
+```
+
+## 可选：人工长期本地开发环境变量
+
+环境变量能力仍然保留，但应限定为人工开发者的长期本地环境，不作为 agent 默认接入口径。
+
+Linux/macOS:
+
+```bash
+export CLAWHUB_SITE=https://skillhub.example.com
+export CLAWHUB_REGISTRY=https://skillhub.example.com
+```
+
+Windows PowerShell:
+
 ```powershell
-# 永久设置（当前用户）
-[Environment]::SetEnvironmentVariable('CLAWHUB_SITE', 'https://skill.xfyun.cn', 'User')
-[Environment]::SetEnvironmentVariable('CLAWHUB_REGISTRY', 'https://skill.xfyun.cn', 'User')
-
-# 或者临时设置（当前会话）
-$env:CLAWHUB_SITE = 'https://skill.xfyun.cn'
-$env:CLAWHUB_REGISTRY = 'https://skill.xfyun.cn'
+$env:CLAWHUB_SITE = 'https://skillhub.example.com'
+$env:CLAWHUB_REGISTRY = 'https://skillhub.example.com'
 ```
 
-### 使用 CLI 标志（单次命令）
+如果人工开发者明确需要持久登录态，也可以使用：
 
 ```bash
-clawhub --site https://skill.xfyun.cn --registry https://skill.xfyun.cn install <skill>
+clawhub login --token <TOKEN>
 ```
 
-### 前端一键复制
-
-SkillHub 网页端的技能详情页会自动显示带有正确环境变量的安装命令，直接复制即可使用。
+Agent 默认不应执行该命令，除非用户明确要求配置长期本地 CLI 登录。
 
 ## Well-known 发现
 
@@ -64,14 +99,11 @@ GET /.well-known/clawhub.json
 GET /api/v1/whoami
 ```
 
-响应：
+也可以使用平台认证接口：
 
-```json
-{
-  "handle": "username",
-  "displayName": "User Name",
-  "role": "user"
-}
+```http
+GET /api/v1/auth/me
+Authorization: Bearer <TOKEN>
 ```
 
 ### 搜索
@@ -80,46 +112,10 @@ GET /api/v1/whoami
 GET /api/v1/search?q={keyword}&page={page}&limit={limit}
 ```
 
-响应：
-
-```json
-{
-  "results": [
-    {
-      "slug": "my-skill",
-      "name": "My Skill",
-      "description": "...",
-      "author": {
-        "handle": "username",
-        "displayName": "User Name"
-      },
-      "version": "1.2.0",
-      "downloadCount": 100,
-      "starCount": 50,
-      "createdAt": "2026-01-01T00:00:00Z",
-      "updatedAt": "2026-03-01T00:00:00Z"
-    }
-  ],
-  "total": 1,
-  "page": 1,
-  "limit": 20
-}
-```
-
 ### 解析
 
 ```http
 GET /api/v1/resolve?slug={slug}&version={version}
-```
-
-响应：
-
-```json
-{
-  "slug": "my-skill",
-  "version": "1.2.0",
-  "downloadUrl": "/api/v1/download/my-skill/1.2.0"
-}
 ```
 
 ### 下载
@@ -132,27 +128,27 @@ GET /api/v1/download/{slug}/{version}
 
 ```http
 POST /api/v1/publish
+Authorization: Bearer <TOKEN>
 Content-Type: multipart/form-data
 
 file: <zip-file>
-```
-
-响应：
-
-```json
-{
-  "slug": "my-skill",
-  "version": "1.0.0",
-  "status": "published"
-}
+namespace: <namespace-slug>
 ```
 
 ## 坐标映射
 
-| SkillHub 坐标 | ClawHub canonical slug |
-|---------------|------------------------|
+| VitalSkillhub 坐标 | ClawHub canonical slug |
+|---|---|
 | `@global/my-skill` | `my-skill` |
 | `@team-name/my-skill` | `team-name--my-skill` |
+
+## 不推荐作为 agent 默认行为
+
+- 读取 `/registry/skill.md` 作为二阶段入口。
+- 修改 `CLAWHUB_SITE` 或 `CLAWHUB_REGISTRY`。
+- 执行 `clawhub login --token ...` 建立持久登录态。
+- 把 `localhost:3000` 或 `localhost:8080` 当作公网入口。
+- 默认调用管理、治理、删除、归档、恢复、冻结等高风险接口。
 
 ## 下一步
 

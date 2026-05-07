@@ -102,7 +102,9 @@ validate_url SKILLHUB_PUBLIC_BASE_URL
 validate_no_trailing_slash SKILLHUB_PUBLIC_BASE_URL
 
 reject_values POSTGRES_PASSWORD "change-this-postgres-password" "skillhub_demo" "skillhub_dev"
+reject_values POSTGRES_PASSWORD "change-this-second-postgres-password"
 reject_values BOOTSTRAP_ADMIN_PASSWORD "replace-this-admin-password" "ChangeMe!2026" "Admin@2026"
+reject_values BOOTSTRAP_ADMIN_PASSWORD "change-this-second-admin-password"
 if [ "${BOOTSTRAP_ADMIN_ENABLED:-false}" = "true" ]; then
   require_non_empty BOOTSTRAP_ADMIN_PASSWORD
 fi
@@ -118,6 +120,35 @@ validate_port POSTGRES_PORT
 validate_port REDIS_PORT
 validate_port API_PORT
 validate_port WEB_PORT
+
+check_port_available() {
+  var_name="$1"
+  bind_var_name="${2:-}"
+  eval "port_value=\${$var_name:-}"
+  if [ -z "$port_value" ]; then
+    return 0
+  fi
+  if [ -n "$bind_var_name" ]; then
+    eval "bind_value=\${$bind_var_name:-}"
+  else
+    bind_value=""
+  fi
+  if [ -z "$bind_value" ]; then
+    bind_value="0.0.0.0"
+  fi
+
+  if command -v ss >/dev/null 2>&1 \
+    && ss -ltn | awk '{print $4}' | grep -Eq '(^|:)'"$port_value"'$'; then
+    warn "$var_name=$port_value appears to be listening already on this host; choose a different host port before starting a second stack"
+  fi
+}
+
+if [ "${CHECK_LISTEN_PORTS:-true}" = "true" ]; then
+  check_port_available POSTGRES_PORT POSTGRES_BIND_ADDRESS
+  check_port_available REDIS_PORT REDIS_BIND_ADDRESS
+  check_port_available API_PORT
+  check_port_available WEB_PORT
+fi
 
 require_non_empty POSTGRES_DB
 require_non_empty POSTGRES_USER

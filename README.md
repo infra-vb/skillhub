@@ -380,35 +380,34 @@ Run it against a local backend:
 
 ## Usage with Agent Platforms
 
-SkillHub works as a skill registry backend for several agent platforms. Point any of the clients below at your SkillHub instance to publish, discover, and install skills.
+VitalSkillhub works as a skill registry backend for several agent platforms. Give agents the final public base URL, then use anonymous public reads and explicit Bearer tokens for writes.
 
 ### [OpenClaw](https://github.com/openclaw/openclaw)
 
-[OpenClaw](https://github.com/openclaw/openclaw) is an open-source agent skill CLI. Configure it to use your SkillHub endpoint as the registry:
+[OpenClaw](https://github.com/openclaw/openclaw) is an open-source agent skill CLI. Point each command at your VitalSkillhub public site with `--registry`; do not require agents to modify local environment variables.
 
 ```bash
-# Configure registry URL
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+# Check the public site
+curl https://skillhub.your-company.com/.well-known/clawhub.json
 
-# Authenticate once if needed
-clawhub login --token YOUR_API_TOKEN
-
-# Search and install skills
-npx clawhub search email
-npx clawhub install my-skill
-npx clawhub install my-namespace--my-skill
+# Search and install public skills
+npx clawhub search email --registry https://skillhub.your-company.com
+npx clawhub install my-skill --registry https://skillhub.your-company.com
+npx clawhub install my-namespace--my-skill --registry https://skillhub.your-company.com
 
 # Publish to global namespace
-npx clawhub publish ./my-skill --slug my-skill --version 1.0.0
+npx clawhub publish ./my-skill --slug my-skill --version 1.0.0 --registry https://skillhub.your-company.com
 
 # Publish to a team namespace such as my-space
-npx clawhub publish ./my-skill --slug my-space--my-skill --version 1.0.0
+npx clawhub publish ./my-skill --slug my-space--my-skill --version 1.0.0 --registry https://skillhub.your-company.com
 ```
 
 `my-space--my-skill` is the canonical compat slug. SkillHub parses it as
 namespace `my-space` plus skill slug `my-skill`.
 
-> 💡 **Tip**: The above commands are not only applicable to OpenClaw, but also to other CLI Coding Agents or Agent assistants by specifying the installation directory (`--dir`). For example: `npx clawhub --dir ~/.claude/skills install my-skill`
+For authenticated writes and private resources, provide a user-supplied token explicitly for the current operation. Persistent `clawhub login --token ...` and `CLAWHUB_REGISTRY` remain available for human long-lived local developer setups, but they are not the default agent integration model.
+
+> 💡 **Tip**: The above commands are not only applicable to OpenClaw, but also to other CLI Coding Agents or Agent assistants by specifying the installation directory (`--dir`). For example: `npx clawhub --dir ~/.claude/skills install my-skill --registry https://skillhub.your-company.com`
 
 📖 **[Complete OpenClaw Integration Guide →](./docs/openclaw-integration.md)**
 

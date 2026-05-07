@@ -1,365 +1,155 @@
-# OpenClaw Integration Guide
+# OpenClaw / Agent Compliance Integration Guide
 
-This document explains how to configure OpenClaw CLI to connect to a SkillHub private registry for publishing, searching, and downloading skills.
-> Not only applicable to Openclaw, but also compatible with other CLI Coding Agents (Claude Code, OpenCode, Qcoder, etc.) or Agent assistants (Nanobot, CoPaw, etc.) by specifying the installation directory.
+Bottom line: agents should connect to VitalSkillhub by using the final public base URL, for example:
 
-## Overview
-
-SkillHub provides a ClawHub-compatible API layer, allowing OpenClaw CLI to seamlessly integrate with private registries. With simple configuration, you can:
-
-- 🔍 Search for private skills within your organization
-- 📥 Download and install skill packages
-- 📤 Publish new skills to the private registry
-- ⭐ Star and rate skills
-
-## Quick Start
-
-### 1. Configure Registry URL
-
-Set the SkillHub registry address in your OpenClaw configuration:
-
-```bash
-# Via environment variable (temporary)
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+```text
+https://skillhub.example.com
 ```
 
-### 2. Authentication (Optional)
+Default integration posture:
 
-For **global namespace (@global) PUBLIC skills**, no login is required to download. Authentication is required for:
+- Connect directly to the fixed public domain.
+- Use anonymous public reads.
+- Use an explicit user-provided Bearer token for write operations.
+- Do not treat `3000`, `8080`, `80`, or container ports as protocol requirements.
+- Do not use `/registry/skill.md` as the default second-stage entrypoint.
+- Do not ask agents to modify `CLAWHUB_SITE` or `CLAWHUB_REGISTRY` by default.
+- Do not rely on persistent local login state by default.
 
-- Team namespace skills (regardless of visibility)
-- NAMESPACE_ONLY or PRIVATE skills
-- Write operations like publishing, starring, etc.
+This guide applies to OpenClaw and to other CLI coding agents or agent assistants that use the `clawhub` CLI.
 
-```bash
-# Log in with an API token
-npx clawhub login --token YOUR_API_TOKEN
-# If you have installed clawhub via npm i -g clawhub, you can use clawhub directly instead of npx clawhub for all commands in this document
+## Recommended Entrypoint
 
-# View current logged in user
-npx clawhub whoami
+For production, staging, and demos, provide only the final public site:
 
-# Log out current user
-npx clawhub logout
-
-# View help
-npx clawhub --help
+```text
+https://skillhub.example.com
 ```
 
-#### Obtaining an API Token
+Development ports are for local debugging only:
 
-1. Log in to SkillHub Web UI
-2. Navigate to **Settings → API Tokens**
-3. Click **Create New Token**
-4. Set token name and permissions
-5. Copy the generated token
+| Entrypoint | Purpose | Recommended for agents |
+|---|---|---|
+| `https://skillhub.example.com` | Production / staging public site | Yes |
+| `http://localhost:3000` | Local frontend development | No |
+| `http://localhost:8080` | Local backend API debugging | No |
+| `5432` / `6379` | PostgreSQL / Redis | Never |
+| `9000` / `9001` / `8000` | Other apps or internal services | Never |
 
-### 3. Search/Explore/View Skills
+## Site Capability Check
 
-```bash
-# Search, display all matching skills
-npx clawhub search <skill-name>
-# Search, display first 5 results
-npx clawhub search <skill-name> --limit 5
-# Show skill details
-npx clawhub inspect <skill-name>
-# Explore latest skills
-npx clawhub explore
-npx clawhub explore --limit 20    # First 20
-
-# Examples
-npx clawhub search find-skills
-npx clawhub search find-skills --limit 5
-npx clawhub inspect find-skills
-
-# Help
-npx clawhub search --help
-npx clawhub inspect --help
-```
-
-### 4. Install/Update/Uninstall Skills
+Agents or human users can start with:
 
 ```bash
-# Install
-npx clawhub install <skill-name>
-npx clawhub install <skill-name> --version <version number>   # Specific version
-npx clawhub install <skill-name> --force                      # Overwrite existing
-npx clawhub --dir <install-path> install <skill-name>         # Specific directory
-
-# Update
-npx clawhub update <skill-name>
-npx clawhub update --all
-
-# Uninstall
-npx clawhub uninstall <skill-name>
-
-# View installed skills
-npx clawhub list
-
-# Claude Code Installation Skill Example
-npx clawhub --dir ~/.claude/skills install find-skills
-CLAWHUB_WORKDIR=~/.claude/skills npx clawhub install find-skills
-
-# Help
-npx clawhub install --help
-npx clawhub update --help
-npx clawhub uninstall --help
-npx clawhub list --help
+curl https://skillhub.example.com/.well-known/clawhub.json
 ```
 
-### 5. Publish Skills
+Expected response:
+
+```json
+{"apiBase":"/api/v1"}
+```
+
+## Anonymous Public Reads
+
+Public search, inspect, resolve, and install operations should use `npx clawhub` with an explicit registry on each command:
 
 ```bash
-# Publish to the global namespace (requires appropriate permissions)
-npx clawhub publish ./my-skill --slug my-skill --name "My Skill" --version 1.0.0
-
-# Publish to a team namespace such as my-space
-npx clawhub publish ./my-skill --slug my-space--my-skill --name "My Skill" --version 1.0.0
-npx clawhub sync --all # Upload all skills in current folder
-
-# Help
-npx clawhub publish --help
-npx clawhub sync --help
+npx clawhub search email --registry https://skillhub.example.com
+npx clawhub search "" --registry https://skillhub.example.com
+npx clawhub info my-skill --registry https://skillhub.example.com
+npx clawhub install my-skill --registry https://skillhub.example.com
+npx clawhub install my-namespace--my-skill --registry https://skillhub.example.com
 ```
 
-Notes:
-- `my-space--my-skill` is the canonical compatibility slug. SkillHub parses it as namespace `my-space` plus skill slug `my-skill`
-- To avoid mismatches between CLI display text and the final persisted coordinate, keep the `name` in `SKILL.md` aligned with the canonical slug suffix
+`PUBLIC` skills under the global namespace `@global` can be searched, inspected, and downloaded anonymously. Team namespace resources and non-public resources may require authentication.
 
-## API Endpoints
+## Authenticated Writes
 
-SkillHub compatibility layer provides the following endpoints:
+Publishing, token management, and private resource access must carry the token that the user explicitly provided for the current task.
 
-| Endpoint | Method | Description | Auth Required |
-|----------|--------|-------------|---------------|
-| `/api/v1/whoami` | GET | Get current user info | Required |
-| `/api/v1/search` | GET | Search skills | Optional |
-| `/api/v1/resolve` | GET | Resolve skill version | Optional |
-| `/api/v1/download/{slug}` | GET | Download skill (redirect) | Optional* |
-| `/api/v1/download` | GET | Download skill (query params) | Optional* |
-| `/api/v1/skills/{slug}` | GET | Get skill details | Optional |
-| `/api/v1/skills/{slug}/star` | POST | Star a skill | Required |
-| `/api/v1/skills/{slug}/unstar` | DELETE | Unstar a skill | Required |
-| `/api/v1/publish` | POST | Publish a skill | Required |
+Check the token:
 
-Notes:
-- The compatibility layer may still expose the term "latest" externally, but it must strictly mean "latest published version"
-- Internally, compat responses should map from the unified lifecycle projection's `publishedVersion` rather than inferring an ad hoc "current version"
+```bash
+curl https://skillhub.example.com/api/v1/auth/me \
+  -H "Authorization: Bearer <TOKEN>"
+```
 
-\* Download endpoint authentication requirements:
-- **Global namespace (@global) PUBLIC skills**: No authentication required
-- **All team namespace skills**: Authentication required
-- **NAMESPACE_ONLY and PRIVATE skills**: Authentication required
+Publish a package:
 
-## Skill Visibility Levels
+```bash
+curl -X POST https://skillhub.example.com/api/v1/publish \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "X-Request-Id: <uuid-v4>" \
+  -F "file=@./my-skill.zip" \
+  -F "namespace=<namespace-slug>"
+```
 
-SkillHub supports three visibility levels with the following download permission rules:
+Environment variables and `clawhub login --token` remain available for human developers who explicitly want a persistent local setup. They are not the default agent integration pattern.
 
-### PUBLIC
-- ✅ Anyone can search and view
-- ✅ **Global namespace (@global)**: No login required to download
-- 🔒 **Team namespaces**: Authentication required to download
-- 📍 Suitable for organization-wide, publicly shareable skills
+## Required Interface Set
 
-### NAMESPACE_ONLY
-- ✅ Namespace members can search and view
-- 🔒 Login required and must be namespace member to download
-- 📍 Suitable for team-internal skills
+Recommended public interfaces:
 
-### PRIVATE
-- ✅ Only owner can view
-- 🔒 Login required and must be owner to download
-- 📍 Suitable for skills under personal development
+| Endpoint | Purpose |
+|---|---|
+| `GET /.well-known/clawhub.json` | Site discovery |
+| `GET /api/v1/skills` | Skill listing |
+| `GET /api/v1/skills/{namespace}/{slug}` | Skill details |
+| `GET /api/v1/skills/{namespace}/{slug}/versions` | Version listing |
+| `GET /api/v1/skills/{namespace}/{slug}/download` | Download |
+| `GET /api/v1/skills/{namespace}/{slug}/resolve` | Version resolution |
 
-**Important Notes**:
-- Global namespace (`@global`) PUBLIC skills support anonymous downloads for wide distribution within the organization
-- All team namespace skills (including PUBLIC) require authentication to ensure team boundary security
+Recommended authenticated interfaces:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/v1/auth/me` | Validate current token |
+| `POST /api/v1/publish` | Publish package |
+| `POST /api/v1/tokens` | Create token |
+| `GET /api/v1/tokens` | List tokens |
+| `DELETE /api/v1/tokens/{id}` | Delete token |
+| `GET /api/v1/namespaces` | List namespaces |
+| `GET /api/v1/namespaces/{slug}` | Namespace details |
+
+Agents should not use these by default:
+
+- `/api/v1/admin/**`
+- Member management APIs
+- Review / governance APIs
+- Archive, delete, restore, freeze, or similar governance APIs
+
+Use them only when the user explicitly asks and provides a sufficiently privileged token.
 
 ## Canonical Slug Mapping
 
-SkillHub internally uses `@{namespace}/{skill}` format, but the compatibility layer automatically converts to ClawHub-style canonical slugs:
+VitalSkillhub internally uses `@{namespace}/{skill}`. The ClawHub compatibility layer uses canonical slugs:
 
-| SkillHub Internal | Canonical Slug | Description |
-|-------------------|----------------|-------------|
-| `@global/my-skill` | `my-skill` | Global namespace skill |
-| `@my-team/my-skill` | `my-team--my-skill` | Team namespace skill |
+| VitalSkillhub coordinate | ClawHub canonical slug |
+|---|---|
+| `@global/my-skill` | `my-skill` |
+| `@my-team/my-skill` | `my-team--my-skill` |
 
-OpenClaw CLI uses canonical slug format, and SkillHub handles the conversion automatically.
+Rules:
 
-## Configuration Examples
-
-### ClawHub CLI Environment Variables
-
-ClawHub CLI is configured via environment variables:
-
-```bash
-# Registry configuration
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
-
-# Authenticate once if needed
-clawhub login --token sk_your_api_token_here
-```
-
-### Environment Variables
-
-```bash
-# Registry configuration
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
-
-# Optionally log in before running authenticated commands
-clawhub login --token sk_your_api_token_here
-```
+- `--` is the namespace separator.
+- A slug without `--` resolves to `@global`.
+- `latest` means the latest published version only.
 
 ## FAQ
 
-### Q: How do I switch back to public ClawHub?
+### Why not recommend `/registry/skill.md`?
 
-```bash
-# Unset custom registry
-unset CLAWHUB_REGISTRY
+It turns integration into a two-stage flow: first read a forwarding document, then continue from that document. For agents, that adds entrypoint ambiguity, cache risk, and instruction-source complexity. Prefer the final public site as the only registry.
 
-# ClawHub CLI will use the default public registry
-```
+### Why not modify environment variables by default?
 
-### Q: Getting 403 Forbidden when downloading?
+Agent-written `CLAWHUB_SITE` or `CLAWHUB_REGISTRY` values can pollute the user's long-lived local environment. Per-command `--registry` is easier to audit, easier to roll back, and safer when multiple sites coexist.
 
-Possible causes:
-1. Skill belongs to a team namespace, authentication required
-2. Skill is NAMESPACE_ONLY or PRIVATE, authentication required
-3. You're not a member of the namespace
-4. API Token has expired
+### Why not use `clawhub login --token` by default?
 
-Solution:
-```bash
-# Log in again with a new token
-clawhub login --token YOUR_NEW_TOKEN
+Persistent login state leaves a token on the local machine. Agent writes should use only the Bearer token the user explicitly provides for the current task, unless the user asks for a persistent local developer setup.
 
-# Test connection
-curl https://skillhub.your-company.com/api/v1/whoami \
-  -H "Authorization: Bearer YOUR_NEW_TOKEN"
-```
+### Why not give agents `localhost:3000` or `localhost:8080`?
 
-**Tip**: Global namespace (@global) PUBLIC skills can be downloaded anonymously without authentication.
-
-### Q: How do I see all skills I have access to?
-
-```bash
-# Search all skills (filtered by permissions)
-npx clawhub search ""
-```
-
-### Q: Permission denied when publishing?
-
-- Publishing to global namespace (`@global`) requires `SUPER_ADMIN` permission
-- Publishing to team namespace requires OWNER or ADMIN role in that namespace
-- Contact your administrator for appropriate permissions
-
-### Q: Which OpenClaw versions are supported?
-
-SkillHub compatibility layer is designed to work with tools using ClawHub CLI. ClawHub CLI is distributed via npm:
-
-```bash
-# Install ClawHub CLI
-npm install -g clawhub
-
-# Or use npx directly
-npx clawhub install my-skill
-```
-
-If you encounter compatibility issues, please file an issue.
-
-## API Response Formats
-
-### Search Response Example
-
-```json
-{
-  "results": [
-    {
-      "slug": "my-team--email-sender",
-      "name": "Email Sender",
-      "description": "Send emails via SMTP",
-      "author": {
-        "handle": "user123",
-        "displayName": "John Doe"
-      },
-      "version": "1.2.0",
-      "downloadCount": 150,
-      "starCount": 25,
-      "createdAt": "2026-01-15T10:00:00Z",
-      "updatedAt": "2026-03-10T14:30:00Z"
-    }
-  ],
-  "total": 1,
-  "page": 1,
-  "limit": 20
-}
-```
-
-### Version Resolution Response Example
-
-```json
-{
-  "slug": "my-skill",
-  "version": "1.2.0",
-  "downloadUrl": "/api/v1/skills/global/my-skill/versions/1.2.0/download"
-}
-```
-
-### Publish Response Example
-
-```json
-{
-  "id": "12345",
-  "version": {
-    "id": "67890"
-  }
-}
-```
-
-## Security Recommendations
-
-1. **Use HTTPS**: Always use HTTPS in production
-2. **Token Management**:
-   - Rotate API tokens regularly
-   - Never hardcode tokens in code
-   - Use environment variables or secret management tools
-3. **Least Privilege**: Assign minimum required permissions to tokens
-4. **Audit Logs**: Regularly review SkillHub audit logs
-
-## Troubleshooting
-
-### Enable Debug Logging
-
-```bash
-# View detailed request logs
-DEBUG=clawhub:* npx clawhub search my-skill
-
-# Or use verbose mode
-npx clawhub --verbose install my-skill
-```
-
-### Test Connection
-
-```bash
-# Test registry connection
-curl https://skillhub.your-company.com/api/v1/whoami \
-  -H "Authorization: Bearer YOUR_TOKEN"
-
-# Test search
-curl "https://skillhub.your-company.com/api/v1/search?q=test"
-```
-
-## Further Reading
-
-- [SkillHub API Design](./06-api-design.md)
-- [Skill Protocol Specification](./07-skill-protocol.md)
-- [Authentication & Authorization](./03-authentication-design.md)
-- [Deployment Guide](./09-deployment.md)
-
-## Support
-
-For questions or suggestions:
-- 📖 Full Documentation: https://zread.ai/iflytek/skillhub
-- 💬 GitHub Discussions: https://github.com/iflytek/skillhub/discussions
-- 🐛 Submit Issues: https://github.com/iflytek/skillhub/issues
+Those are development ports, not stable public entrypoints. Real deployments may use `80`, `443`, `8443`, ingress, load balancers, reverse proxies, or Docker port mappings. Agents should only care about the final public base URL.

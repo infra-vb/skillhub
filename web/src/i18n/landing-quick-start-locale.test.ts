@@ -4,12 +4,16 @@ import zh from './locales/zh.json'
 
 describe('landing quick start locales', () => {
   it('uses localized agent setup prompts for chinese and english', () => {
-    expect(zh.landing.quickStart.agent.command).toBe('阅读 https://www.example.com/registry/skill.md，并按照说明完成 SkillHub Skills Registry 的配置')
-    expect(en.landing.quickStart.agent.command).toBe('Read https://www.example.com/registry/skill.md and follow the instructions to setup SkillHub Skills Registry')
+    expect(zh.landing.quickStart.agent.command).toContain('使用 https://www.example.com 作为 VitalSkillhub 站点')
+    expect(zh.landing.quickStart.agent.command).toContain('不要读取 /registry/skill.md')
+    expect(en.landing.quickStart.agent.command).toContain('Use https://www.example.com as the VitalSkillhub site')
+    expect(en.landing.quickStart.agent.command).toContain('do not read /registry/skill.md')
   })
 
-  it('provides command templates with url placeholder for dynamic rendering', () => {
-    expect(zh.landing.quickStart.agent.commandTemplate).toBe('阅读 {{url}}，并按照说明完成 SkillHub Skills Registry 的配置')
-    expect(en.landing.quickStart.agent.commandTemplate).toBe('Read {{url}} and follow the instructions to setup SkillHub Skills Registry')
+  it('provides command templates with site placeholder for dynamic rendering', () => {
+    expect(zh.landing.quickStart.agent.commandTemplate).toContain('{{site}}')
+    expect(en.landing.quickStart.agent.commandTemplate).toContain('{{site}}')
+    expect(zh.landing.quickStart.human.commandTemplate).toBe('npx clawhub search <keyword> --registry {{site}}')
+    expect(en.landing.quickStart.human.commandTemplate).toBe('npx clawhub search <keyword> --registry {{site}}')
   })
 })
